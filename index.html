@@ -1,0 +1,1751 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>스모크 보트 (Smoke Vote)</title>
+
+  <!-- Pretendard Webfont -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Pretendard"', '-apple-system', 'BlinkMacSystemFont', '"Apple SD Gothic Neo"', '"Malgun Gothic"', 'sans-serif'],
+          },
+          colors: {
+            bg: '#F7F8FA',
+            surface: '#F2F4F6',
+            ink: '#191F28',
+            muted: '#8B95A1',
+            accent: {
+              DEFAULT: '#10B981',
+              hover: '#059669',
+              soft: '#ECFDF5',
+            },
+          },
+          boxShadow: {
+            card: '0 2px 12px rgba(0, 0, 0, 0.04)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F7F8FA;
+      color: #191F28;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .animate-fade-up {
+      animation: fadeUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Hide scrollbar cleanly on horizontal chip strips if needed */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex justify-center">
+
+  <!-- Top Toast Container -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-[400px] pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Mobile-First App Shell -->
+  <main class="w-full max-w-[440px] min-h-screen flex flex-col px-5 pt-5 pb-12 relative">
+
+    <!-- ==================== HEADER ==================== -->
+    <header class="flex items-center justify-between mb-5 relative">
+      <div class="flex items-center gap-2">
+        <h1 class="text-[20px] font-bold tracking-tight text-ink">스모크 보트</h1>
+        <!-- Clickable Live DB Status Dot -->
+        <button
+          id="status-dot-btn"
+          type="button"
+          onclick="toggleStatusTooltip()"
+          aria-label="실시간 연결 상태 확인"
+          class="p-1.5 -ml-1 rounded-full flex items-center justify-center focus:outline-none"
+        >
+          <span id="live-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 transition-colors duration-300"></span>
+        </button>
+      </div>
+
+      <!-- Subtle Settings / Demo Gear Button -->
+      <button
+        type="button"
+        onclick="openSettingsModal()"
+        aria-label="설정"
+        class="w-9 h-9 rounded-full bg-white flex items-center justify-center text-muted hover:text-ink transition shadow-card"
+      >
+        <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      </button>
+
+      <!-- Clickable Connection Status Popover -->
+      <div
+        id="status-tooltip"
+        class="hidden absolute top-11 left-0 z-30 w-[290px] bg-white rounded-[18px] p-4 shadow-[0_10px_30px_rgba(0,0,0,0.12)] animate-fade-up"
+      >
+        <div class="flex items-center justify-between mb-1.5">
+          <div class="flex items-center gap-2">
+            <span id="tooltip-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="tooltip-title" class="text-[13px] font-bold text-ink">실시간 DB 연결 중</span>
+          </div>
+          <button type="button" onclick="toggleStatusTooltip(false)" class="text-muted hover:text-ink text-[12px] font-semibold">닫기</button>
+        </div>
+        <p id="tooltip-detail" class="text-[12px] text-muted leading-relaxed">Firestore (inucreativityproject)에 연결하고 있습니다.</p>
+      </div>
+    </header>
+
+    <!-- ==================== 3-TAB SEGMENTED CONTROL ==================== -->
+    <nav class="bg-surface p-1 rounded-[16px] grid grid-cols-3 gap-1 mb-5">
+      <button
+        id="tab-vote"
+        type="button"
+        onclick="switchTab('vote')"
+        class="py-2.5 rounded-[12px] text-[14px] font-semibold transition-all bg-white text-ink shadow-[0_1px_4px_rgba(0,0,0,0.06)]"
+      >
+        투표하기
+      </button>
+      <button
+        id="tab-live"
+        type="button"
+        onclick="switchTab('live')"
+        class="py-2.5 rounded-[12px] text-[14px] font-medium transition-all text-muted hover:text-ink"
+      >
+        실시간 현황
+      </button>
+      <button
+        id="tab-points"
+        type="button"
+        onclick="switchTab('points')"
+        class="py-2.5 rounded-[12px] text-[14px] font-medium transition-all text-muted hover:text-ink"
+      >
+        내 포인트
+      </button>
+    </nav>
+
+    <!-- ================================================================ -->
+    <!-- TAB 1: 투표하기                                                   -->
+    <!-- ================================================================ -->
+    <section id="view-vote" class="space-y-4 animate-fade-up">
+
+      <!-- 1. Compact Booth Location Selector -->
+      <div class="bg-white rounded-[20px] px-4 py-3 shadow-card flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="w-7 h-7 rounded-full bg-accent-soft text-accent flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </span>
+          <span class="text-[13px] font-semibold text-muted">부스 위치</span>
+        </div>
+
+        <div class="relative flex-1 max-w-[215px]">
+          <select
+            id="booth-selector"
+            onchange="changeBoothLocation(this.value)"
+            class="w-full appearance-none bg-surface rounded-[12px] pl-3.5 pr-8 py-2 text-[14px] font-bold text-ink focus:outline-none focus:ring-2 focus:ring-accent/30 cursor-pointer"
+          >
+            <option value="공학관 앞 부스">공학관 앞 부스</option>
+            <option value="중앙도서관 뒤 부스">중앙도서관 뒤 부스</option>
+            <option value="학생회관 옆 부스">학생회관 옆 부스</option>
+            <option value="인문관 앞 부스">인문관 앞 부스</option>
+            <option value="기숙사 입구 부스">기숙사 입구 부스</option>
+          </select>
+          <svg class="w-4 h-4 text-muted pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- 2. Weekly Poll Card -->
+      <div class="bg-white rounded-[22px] p-5 shadow-card">
+        <span id="vote-question" class="inline-block px-3 py-1 rounded-full bg-accent-soft text-accent text-[12px] font-bold mb-3.5">
+          Q. 이 둘 중 더 좋은 것은?
+        </span>
+
+        <!-- 2-Column Binary Choice Buttons -->
+        <div class="grid grid-cols-2 gap-3">
+          <button
+            id="choice-A"
+            type="button"
+            onclick="selectChoice('A')"
+            class="relative min-h-[104px] p-4 rounded-[18px] bg-surface text-left flex flex-col justify-between transition-all duration-150 active:scale-[0.98]"
+          >
+            <div class="flex items-center justify-between w-full">
+              <span id="choice-badge-A" class="text-[12px] font-bold text-muted">A</span>
+              <span id="choice-check-A" class="hidden w-5 h-5 rounded-full bg-accent text-white flex items-center justify-center">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              </span>
+            </div>
+            <span id="choice-text-A" class="text-[16px] font-bold text-ink leading-snug break-keep mt-3">교수님 휴강 공지</span>
+          </button>
+
+          <button
+            id="choice-B"
+            type="button"
+            onclick="selectChoice('B')"
+            class="relative min-h-[104px] p-4 rounded-[18px] bg-surface text-left flex flex-col justify-between transition-all duration-150 active:scale-[0.98]"
+          >
+            <div class="flex items-center justify-between w-full">
+              <span id="choice-badge-B" class="text-[12px] font-bold text-muted">B</span>
+              <span id="choice-check-B" class="hidden w-5 h-5 rounded-full bg-accent text-white flex items-center justify-center">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              </span>
+            </div>
+            <span id="choice-text-B" class="text-[16px] font-bold text-ink leading-snug break-keep mt-3">시험 범위 축소</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3. Ashtray Butt Photo Certification Card -->
+      <div class="bg-white rounded-[22px] p-4 shadow-card">
+        <div class="flex items-center justify-between mb-3 px-0.5">
+          <span class="text-[13px] font-semibold text-muted">재떨이 꽁초 인증</span>
+          <span id="photo-done-badge" class="hidden text-[12px] font-bold text-accent">인증 준비 완료</span>
+        </div>
+
+        <input
+          id="photo-input"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          class="hidden"
+          onchange="handlePhotoSelect(event)"
+        />
+
+        <!-- Upload Tap Area -->
+        <button
+          id="photo-empty"
+          type="button"
+          onclick="document.getElementById('photo-input').click()"
+          class="w-full py-7 rounded-[16px] bg-surface hover:bg-[#EAECEF] transition flex flex-col items-center justify-center gap-2"
+        >
+          <svg class="w-7 h-7 text-muted" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span class="text-[14px] font-semibold text-ink">인증 사진 촬영 · 업로드</span>
+        </button>
+
+        <!-- Uploaded Preview -->
+        <div id="photo-preview-wrap" class="hidden relative rounded-[16px] overflow-hidden bg-surface aspect-[16/10]">
+          <img id="photo-preview" src="" alt="재떨이 꽁초 인증 사진" class="w-full h-full object-cover" />
+          <button
+            type="button"
+            onclick="clearPhoto()"
+            aria-label="사진 삭제"
+            class="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-ink/70 text-white flex items-center justify-center hover:bg-ink transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- One-click Demo Sample Photo Button -->
+        <div class="mt-2.5 flex justify-end">
+          <button
+            type="button"
+            onclick="generateSamplePhoto()"
+            class="text-[12px] font-semibold text-muted hover:text-accent transition"
+          >
+            샘플 사진으로 체험
+          </button>
+        </div>
+      </div>
+
+      <!-- 4. Student ID Input Card -->
+      <div class="bg-white rounded-[22px] p-4 shadow-card">
+        <div class="flex items-center justify-between mb-2 px-0.5">
+          <label for="student-id-input" class="text-[13px] font-semibold text-muted">학번</label>
+          <span id="student-live-preview" class="hidden text-[12px] font-bold text-accent bg-accent-soft px-2.5 py-0.5 rounded-full"></span>
+        </div>
+        <input
+          id="student-id-input"
+          type="text"
+          inputmode="numeric"
+          maxlength="12"
+          placeholder="예: 20231234"
+          oninput="handleStudentIdTyping(this)"
+          class="w-full px-4 py-3.5 rounded-[14px] bg-surface text-[16px] font-semibold text-ink placeholder-muted/60 focus:outline-none focus:ring-2 focus:ring-accent/40 transition"
+        />
+      </div>
+
+      <!-- 5. Full-width Emerald CTA -->
+      <button
+        id="submit-btn"
+        type="button"
+        onclick="submitVote()"
+        class="w-full py-4 rounded-[18px] bg-accent hover:bg-accent-hover disabled:opacity-60 text-white text-[16px] font-bold transition active:scale-[0.99] flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(16,185,129,0.25)]"
+      >
+        <span id="submit-btn-text">투표하고 100P 적립하기</span>
+      </button>
+
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 2: 실시간 현황                                                -->
+    <!-- ================================================================ -->
+    <section id="view-live" class="hidden space-y-4 animate-fade-up">
+
+      <!-- 1. Live Poll Result Card -->
+      <div class="bg-white rounded-[22px] p-5 shadow-card">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <span id="live-question" class="px-2.5 py-1 rounded-full bg-accent-soft text-accent text-[12px] font-bold">
+            Q. 이 둘 중 더 좋은 것은?
+          </span>
+          <span id="live-total" class="text-[13px] font-bold text-ink shrink-0">245명 참여</span>
+        </div>
+
+        <!-- Dual-Color Horizontal Progress Bar -->
+        <div class="w-full h-3.5 rounded-full bg-surface overflow-hidden flex mb-4">
+          <div id="live-dual-A" class="h-full bg-accent transition-all duration-500" style="width: 46%"></div>
+          <div id="live-dual-B" class="h-full bg-[#191F28] transition-all duration-500" style="width: 54%"></div>
+        </div>
+
+        <!-- Option Breakdown -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-surface rounded-[16px] p-3.5">
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="w-2 h-2 rounded-full bg-accent shrink-0"></span>
+              <span id="live-label-A" class="text-[13px] font-semibold text-ink truncate">교수님 휴강 공지</span>
+            </div>
+            <div class="flex items-baseline gap-1.5">
+              <span id="live-pct-A" class="text-[22px] font-bold text-accent">46%</span>
+              <span id="live-cnt-A" class="text-[12px] font-medium text-muted">113표</span>
+            </div>
+          </div>
+
+          <div class="bg-surface rounded-[16px] p-3.5">
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="w-2 h-2 rounded-full bg-ink shrink-0"></span>
+              <span id="live-label-B" class="text-[13px] font-semibold text-ink truncate">시험 범위 축소</span>
+            </div>
+            <div class="flex items-baseline gap-1.5">
+              <span id="live-pct-B" class="text-[22px] font-bold text-ink">54%</span>
+              <span id="live-cnt-B" class="text-[12px] font-medium text-muted">132표</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Campus Booth Ranking Card -->
+      <div class="bg-white rounded-[22px] p-5 shadow-card">
+        <h3 class="text-[15px] font-bold text-ink mb-4">부스별 참여 순위</h3>
+        <div id="booth-ranking-list" class="space-y-3.5">
+          <p class="text-[13px] text-muted text-center py-3">불러오는 중...</p>
+        </div>
+      </div>
+
+      <!-- 3. Live Anonymous Feed Card -->
+      <div class="bg-white rounded-[22px] p-5 shadow-card">
+        <h3 class="text-[15px] font-bold text-ink mb-4">실시간 인증</h3>
+        <ul id="recent-feed-list" class="space-y-3.5">
+          <li class="text-[13px] text-muted text-center py-3">불러오는 중...</li>
+        </ul>
+      </div>
+
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 3: 내 포인트                                                  -->
+    <!-- ================================================================ -->
+    <section id="view-points" class="hidden space-y-4 animate-fade-up">
+
+      <!-- 1. Student Lookup Bar + Quick-Fill Chips -->
+      <div class="bg-white rounded-[22px] p-4 shadow-card space-y-2.5">
+        <div class="flex gap-2">
+          <input
+            id="points-search-input"
+            type="text"
+            inputmode="numeric"
+            maxlength="12"
+            placeholder="학번 입력"
+            onkeydown="if(event.key==='Enter') lookupStudentPoints()"
+            class="flex-1 min-w-0 px-4 py-3 rounded-[14px] bg-surface text-[15px] font-semibold text-ink placeholder-muted/60 focus:outline-none focus:ring-2 focus:ring-accent/40"
+          />
+          <button
+            type="button"
+            onclick="lookupStudentPoints()"
+            class="px-5 py-3 rounded-[14px] bg-ink text-white text-[14px] font-semibold hover:opacity-90 transition shrink-0"
+          >
+            조회
+          </button>
+        </div>
+
+        <!-- Subtle Quick-Fill Demo Chips -->
+        <div class="flex items-center gap-1.5 flex-wrap px-0.5">
+          <button
+            type="button"
+            onclick="quickLookup('20231234')"
+            class="px-2.5 py-1 rounded-full bg-surface hover:bg-[#E5E8EB] text-[12px] font-semibold text-muted hover:text-ink transition"
+          >
+            20231234 · 600P
+          </button>
+          <button
+            type="button"
+            onclick="quickLookup('20220518')"
+            class="px-2.5 py-1 rounded-full bg-surface hover:bg-[#E5E8EB] text-[12px] font-semibold text-muted hover:text-ink transition"
+          >
+            20220518 · 1,100P
+          </button>
+        </div>
+      </div>
+
+      <!-- Dynamic Student Points & Rewards Dashboard -->
+      <div id="points-result-area" class="space-y-4">
+        <div class="bg-white rounded-[22px] p-8 text-center shadow-card">
+          <p class="text-[14px] font-medium text-muted">학번을 조회해 포인트와 쿠폰을 확인하세요</p>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ================================================================ -->
+  <!-- MODAL 1: VOTE COMPLETION MODAL                                   -->
+  <!-- ================================================================ -->
+  <div id="complete-modal" class="hidden fixed inset-0 z-40 bg-ink/40 backdrop-blur-[2px] flex items-center justify-center p-5">
+    <div class="w-full max-w-[360px] bg-white rounded-[24px] p-6 text-center shadow-2xl animate-fade-up">
+      <div class="w-12 h-12 mx-auto rounded-full bg-accent-soft text-accent flex items-center justify-center mb-4">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+      </div>
+      <h3 class="text-[20px] font-bold text-ink">+100P 적립 완료</h3>
+      <p id="complete-subtext" class="text-[13px] text-muted mt-1 mb-5">실시간 결과에 바로 반영되었습니다</p>
+
+      <!-- Updated Live Percentages -->
+      <div class="bg-surface rounded-[18px] p-4 text-left space-y-3 mb-5">
+        <div class="w-full h-2.5 rounded-full bg-white overflow-hidden flex">
+          <div id="modal-bar-A" class="h-full bg-accent transition-all duration-500" style="width: 46%"></div>
+          <div id="modal-bar-B" class="h-full bg-ink transition-all duration-500" style="width: 54%"></div>
+        </div>
+        <div class="flex items-center justify-between text-[13px] font-semibold">
+          <div class="flex items-center gap-1.5 min-w-0 pr-2">
+            <span class="w-2 h-2 rounded-full bg-accent shrink-0"></span>
+            <span id="modal-label-A" class="text-ink truncate">교수님 휴강 공지</span>
+          </div>
+          <span id="modal-pct-A" class="text-accent font-bold shrink-0">46%</span>
+        </div>
+        <div class="flex items-center justify-between text-[13px] font-semibold">
+          <div class="flex items-center gap-1.5 min-w-0 pr-2">
+            <span class="w-2 h-2 rounded-full bg-ink shrink-0"></span>
+            <span id="modal-label-B" class="text-ink truncate">시험 범위 축소</span>
+          </div>
+          <span id="modal-pct-B" class="text-ink font-bold shrink-0">54%</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          onclick="closeCompleteModal()"
+          class="py-3.5 rounded-[16px] bg-surface hover:bg-[#E5E8EB] text-ink text-[14px] font-bold transition"
+        >
+          닫기
+        </button>
+        <button
+          type="button"
+          onclick="goToMyPointsFromModal()"
+          class="py-3.5 rounded-[16px] bg-accent hover:bg-accent-hover text-white text-[14px] font-bold transition"
+        >
+          내 포인트 보기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================ -->
+  <!-- MODAL 2: BARCODE COUPON MODAL                                    -->
+  <!-- ================================================================ -->
+  <div id="coupon-modal" class="hidden fixed inset-0 z-40 bg-ink/40 backdrop-blur-[2px] flex items-center justify-center p-5">
+    <div class="w-full max-w-[350px] bg-white rounded-[24px] p-6 text-center shadow-2xl animate-fade-up">
+      <span class="inline-block px-2.5 py-1 rounded-full bg-accent-soft text-accent text-[11px] font-bold mb-2">캠퍼스 에코 리워드</span>
+      <h3 id="coupon-title" class="text-[19px] font-bold text-ink mb-5">교내 카페 아메리카노</h3>
+
+      <div class="bg-surface rounded-[18px] p-5 mb-4">
+        <!-- Clean SVG Barcode -->
+        <svg class="w-full h-14 text-ink" viewBox="0 0 240 56" fill="currentColor" aria-hidden="true">
+          <rect x="4" y="2" width="3" height="52"/><rect x="10" y="2" width="2" height="52"/><rect x="16" y="2" width="5" height="52"/>
+          <rect x="24" y="2" width="2" height="52"/><rect x="30" y="2" width="4" height="52"/><rect x="38" y="2" width="2" height="52"/>
+          <rect x="43" y="2" width="6" height="52"/><rect x="53" y="2" width="2" height="52"/><rect x="59" y="2" width="3" height="52"/>
+          <rect x="66" y="2" width="5" height="52"/><rect x="74" y="2" width="2" height="52"/><rect x="80" y="2" width="4" height="52"/>
+          <rect x="88" y="2" width="2" height="52"/><rect x="94" y="2" width="5" height="52"/><rect x="103" y="2" width="3" height="52"/>
+          <rect x="110" y="2" width="2" height="52"/><rect x="116" y="2" width="6" height="52"/><rect x="126" y="2" width="2" height="52"/>
+          <rect x="132" y="2" width="4" height="52"/><rect x="140" y="2" width="2" height="52"/><rect x="146" y="2" width="5" height="52"/>
+          <rect x="155" y="2" width="3" height="52"/><rect x="162" y="2" width="2" height="52"/><rect x="168" y="2" width="6" height="52"/>
+          <rect x="178" y="2" width="2" height="52"/><rect x="184" y="2" width="4" height="52"/><rect x="192" y="2" width="2" height="52"/>
+          <rect x="198" y="2" width="5" height="52"/><rect x="207" y="2" width="3" height="52"/><rect x="214" y="2" width="2" height="52"/>
+          <rect x="220" y="2" width="5" height="52"/><rect x="229" y="2" width="3" height="52"/><rect x="234" y="2" width="2" height="52"/>
+        </svg>
+        <p id="coupon-code" class="mt-3 font-mono text-[14px] font-bold tracking-widest text-ink">SV-8392-1042</p>
+        <p id="coupon-date" class="mt-1 text-[11px] font-medium text-muted">발급일: 2026.12.03</p>
+      </div>
+
+      <p class="text-[12px] font-medium text-muted mb-5">청결한 캠퍼스 흡연 문화에 동참해 주셔서 감사합니다</p>
+
+      <button
+        type="button"
+        onclick="closeCouponModal()"
+        class="w-full py-3.5 rounded-[16px] bg-ink text-white text-[15px] font-bold transition hover:opacity-90"
+      >
+        확인
+      </button>
+    </div>
+  </div>
+
+  <!-- ================================================================ -->
+  <!-- MODAL 3: HIDDEN SETTINGS / ADMIN DEMO MODAL                      -->
+  <!-- ================================================================ -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-40 bg-ink/40 backdrop-blur-[2px] flex items-center justify-center p-5">
+    <div class="w-full max-w-[380px] max-h-[88vh] overflow-y-auto bg-white rounded-[24px] p-6 shadow-2xl animate-fade-up space-y-5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-[17px] font-bold text-ink">관리자 · 데모 설정</h3>
+        <button type="button" onclick="closeSettingsModal()" class="text-muted hover:text-ink p-1" aria-label="설정 닫기">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Section A: Live Poll Topic Editor -->
+      <div class="space-y-2.5">
+        <p class="text-[13px] font-semibold text-muted">투표 주제 수정 (전 기기 실시간 반영)</p>
+        <input
+          id="cfg-question"
+          type="text"
+          placeholder="질문 문구"
+          class="w-full px-3.5 py-2.5 rounded-[12px] bg-surface text-[14px] font-medium text-ink focus:outline-none focus:ring-2 focus:ring-accent/40"
+        />
+        <div class="grid grid-cols-2 gap-2">
+          <input
+            id="cfg-opt-a"
+            type="text"
+            placeholder="선택지 A"
+            class="w-full px-3.5 py-2.5 rounded-[12px] bg-surface text-[14px] font-medium text-ink focus:outline-none focus:ring-2 focus:ring-accent/40"
+          />
+          <input
+            id="cfg-opt-b"
+            type="text"
+            placeholder="선택지 B"
+            class="w-full px-3.5 py-2.5 rounded-[12px] bg-surface text-[14px] font-medium text-ink focus:outline-none focus:ring-2 focus:ring-accent/40"
+          />
+        </div>
+        <button
+          type="button"
+          onclick="savePollConfig()"
+          class="w-full py-2.5 rounded-[12px] bg-accent hover:bg-accent-hover text-white text-[14px] font-bold transition"
+        >
+          주제 저장
+        </button>
+      </div>
+
+      <!-- Section B: Booth QR Link Generator -->
+      <div class="pt-4 border-t border-surface space-y-2.5">
+        <p class="text-[13px] font-semibold text-muted">부스별 QR 링크 생성</p>
+        <select
+          id="qr-booth-select"
+          onchange="updateBoothQrUrl()"
+          class="w-full px-3.5 py-2.5 rounded-[12px] bg-surface text-[14px] font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-accent/40"
+        >
+          <option value="공학관 앞 부스">공학관 앞 부스</option>
+          <option value="중앙도서관 뒤 부스">중앙도서관 뒤 부스</option>
+          <option value="학생회관 옆 부스">학생회관 옆 부스</option>
+          <option value="인문관 앞 부스">인문관 앞 부스</option>
+          <option value="기숙사 입구 부스">기숙사 입구 부스</option>
+        </select>
+        <div class="flex gap-2">
+          <input
+            id="qr-url-output"
+            type="text"
+            readonly
+            class="flex-1 min-w-0 px-3 py-2 rounded-[12px] bg-surface text-[12px] font-mono text-muted focus:outline-none"
+          />
+          <button
+            type="button"
+            onclick="copyBoothQrUrl()"
+            class="px-3.5 py-2 rounded-[12px] bg-ink text-white text-[12px] font-bold shrink-0 hover:opacity-90 transition"
+          >
+            복사
+          </button>
+        </div>
+      </div>
+
+      <!-- Section C: Demo Data Reset (2-step inline confirmation, no confirm()) -->
+      <div class="pt-4 border-t border-surface">
+        <div id="reset-row-1" class="flex items-center justify-between gap-2">
+          <span class="text-[13px] font-medium text-muted">데모 데이터 초기화 (245명 · 46:54)</span>
+          <button
+            type="button"
+            onclick="toggleResetConfirm(true)"
+            class="text-[13px] font-bold text-red-500 hover:text-red-600 shrink-0"
+          >
+            초기화
+          </button>
+        </div>
+
+        <div id="reset-row-2" class="hidden flex items-center justify-between bg-red-50 rounded-[12px] px-3.5 py-2.5">
+          <span class="text-[12px] font-semibold text-red-600">초기 발표 데이터로 되돌릴까요?</span>
+          <div class="flex items-center gap-3 shrink-0">
+            <button type="button" onclick="toggleResetConfirm(false)" class="text-[12px] font-semibold text-muted">취소</button>
+            <button id="reset-confirm-btn" type="button" onclick="resetDemoData()" class="text-[12px] font-bold text-red-600">확인</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================ -->
+  <!-- STANDALONE FIREBASE v11 REALTIME APPLICATION SCRIPT              -->
+  <!-- ================================================================ -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      getDocs,
+      onSnapshot,
+      collection,
+      query,
+      orderBy,
+      limit,
+      increment,
+      arrayUnion,
+      serverTimestamp,
+      Timestamp,
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    // ==================== HARDCODED FIREBASE CONFIG ====================
+    const firebaseConfig = {
+      apiKey: "AIzaSyAOU59fe7DZVwfz-xgKzJqgleEEuZhZWmY",
+      authDomain: "inucreativityproject.firebaseapp.com",
+      projectId: "inucreativityproject",
+      storageBucket: "inucreativityproject.firebasestorage.app",
+      messagingSenderId: "94987081524",
+      appId: "1:94987081524:web:159f6ad3b337a31555f761",
+      measurementId: "G-PY09JWV4G2",
+    };
+
+    // ==================== CONSTANTS & INITIAL DEMO DATA ====================
+    const BOOTHS = [
+      '공학관 앞 부스',
+      '중앙도서관 뒤 부스',
+      '학생회관 옆 부스',
+      '인문관 앞 부스',
+      '기숙사 입구 부스',
+    ];
+
+    const REWARDS = [
+      { id: 'conv', title: '편의점 1,000원권', cost: 500 },
+      { id: 'cafe', title: '교내 카페 아메리카노', cost: 1000 },
+      { id: 'meal', title: '학식 무료 식권', cost: 1500 },
+    ];
+
+    // Total = 113 + 132 = 245 (~46% vs ~54%), booths sum = 68+57+49+41+30 = 245
+    const INITIAL_POLL_DATA = {
+      question: 'Q. 이 둘 중 더 좋은 것은?',
+      optionA: '교수님 휴강 공지',
+      optionB: '시험 범위 축소',
+      countA: 113,
+      countB: 132,
+      booths: {
+        '공학관 앞 부스': 68,
+        '중앙도서관 뒤 부스': 57,
+        '학생회관 옆 부스': 49,
+        '인문관 앞 부스': 41,
+        '기숙사 입구 부스': 30,
+      },
+    };
+
+    function buildDemoStudents() {
+      const now = Date.now();
+      return [
+        {
+          id: '20231234',
+          points: 600,
+          totalVotes: 6,
+          coupons: [],
+          history: [
+            { booth: '인문관 앞 부스', choiceLabel: '교수님 휴강 공지', points: 100, createdAtMs: now - 1000 * 60 * 60 * 22 },
+            { booth: '중앙도서관 뒤 부스', choiceLabel: '시험 범위 축소', points: 100, createdAtMs: now - 1000 * 60 * 60 * 5 },
+            { booth: '공학관 앞 부스', choiceLabel: '시험 범위 축소', points: 100, createdAtMs: now - 1000 * 60 * 18 },
+          ],
+        },
+        {
+          id: '20220518',
+          points: 1100,
+          totalVotes: 11,
+          coupons: [],
+          history: [
+            { booth: '기숙사 입구 부스', choiceLabel: '교수님 휴강 공지', points: 100, createdAtMs: now - 1000 * 60 * 60 * 26 },
+            { booth: '학생회관 옆 부스', choiceLabel: '시험 범위 축소', points: 100, createdAtMs: now - 1000 * 60 * 60 * 3 },
+            { booth: '중앙도서관 뒤 부스', choiceLabel: '교수님 휴강 공지', points: 100, createdAtMs: now - 1000 * 60 * 9 },
+          ],
+        },
+      ];
+    }
+
+    function buildInitialFeedItems() {
+      const now = Date.now();
+      return [
+        {
+          booth: '공학관 앞 부스',
+          choice: 'B',
+          choiceLabel: '시험 범위 축소',
+          studentMask: '2023****',
+          thumb: '',
+          createdAt: Timestamp.fromMillis(now - 1000 * 60 * 3),
+          createdAtMs: now - 1000 * 60 * 3,
+        },
+        {
+          booth: '중앙도서관 뒤 부스',
+          choice: 'A',
+          choiceLabel: '교수님 휴강 공지',
+          studentMask: '2022****',
+          thumb: '',
+          createdAt: Timestamp.fromMillis(now - 1000 * 60 * 9),
+          createdAtMs: now - 1000 * 60 * 9,
+        },
+        {
+          booth: '학생회관 옆 부스',
+          choice: 'B',
+          choiceLabel: '시험 범위 축소',
+          studentMask: '2024****',
+          thumb: '',
+          createdAt: Timestamp.fromMillis(now - 1000 * 60 * 17),
+          createdAtMs: now - 1000 * 60 * 17,
+        },
+        {
+          booth: '인문관 앞 부스',
+          choice: 'A',
+          choiceLabel: '교수님 휴강 공지',
+          studentMask: '2021****',
+          thumb: '',
+          createdAt: Timestamp.fromMillis(now - 1000 * 60 * 29),
+          createdAtMs: now - 1000 * 60 * 29,
+        },
+      ];
+    }
+
+    // ==================== APP STATE ====================
+    let db = null;
+    let auth = null;
+    let studentUnsub = null;
+    let idPreviewTimer = null;
+    let isRedeeming = false;
+
+    const state = {
+      poll: { ...INITIAL_POLL_DATA },
+      feed: [],
+      booth: resolveInitialBooth(),
+      selectedChoice: null,
+      photoThumb: '',
+      lastStudentId: '',
+      lookedUpStudentId: '',
+      lookedUpStudent: null,
+      authNote: '익명 인증 확인 중',
+    };
+
+    function resolveInitialBooth() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const paramBooth = params.get('booth');
+        if (paramBooth) {
+          const trimmed = paramBooth.trim();
+          const exact = BOOTHS.find((b) => b === trimmed);
+          if (exact) return exact;
+          const partial = BOOTHS.find((b) => b.includes(trimmed));
+          if (partial) return partial;
+        }
+      } catch (e) {
+        // Ignore URL parsing errors
+      }
+      return BOOTHS[0];
+    }
+
+    // ==================== CONNECTION STATUS UI ====================
+    function setConnectionStatus(status, title, detail) {
+      const dot = document.getElementById('live-dot');
+      const tipDot = document.getElementById('tooltip-dot');
+      const tipTitle = document.getElementById('tooltip-title');
+      const tipDetail = document.getElementById('tooltip-detail');
+
+      if (status === 'connected') {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-accent shadow-[0_0_0_3px_rgba(16,185,129,0.2)] transition-colors duration-300';
+        tipDot.className = 'w-2 h-2 rounded-full bg-accent';
+      } else if (status === 'connecting') {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse transition-colors duration-300';
+        tipDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+      } else {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_0_3px_rgba(239,68,68,0.2)] transition-colors duration-300';
+        tipDot.className = 'w-2 h-2 rounded-full bg-red-500';
+      }
+
+      tipTitle.textContent = title;
+      tipDetail.textContent = detail;
+    }
+
+    window.toggleStatusTooltip = function (forceState) {
+      const el = document.getElementById('status-tooltip');
+      if (typeof forceState === 'boolean') {
+        el.classList.toggle('hidden', !forceState);
+      } else {
+        el.classList.toggle('hidden');
+      }
+    };
+
+    function formatFirestoreErrorHint(err) {
+      const code = err?.code || 'unknown';
+      if (code === 'permission-denied') {
+        return `오류(${code}): Firestore 보안 규칙(Rules)에서 읽기/쓰기 권한을 허용해 주세요.`;
+      }
+      if (code === 'unavailable') {
+        return `오류(${code}): 네트워크 연결을 확인해 주세요.`;
+      }
+      return `오류(${code}): ${err?.message || 'Firestore 연결을 확인해 주세요.'}`;
+    }
+
+    // ==================== SAFE NON-VOLATILE SEEDING ====================
+    async function ensureInitialSeed(forceReset = false) {
+      const pollRef = doc(db, 'smoke_vote_polls', 'current');
+      const pollSnap = await getDoc(pollRef);
+
+      // Seed ONLY if poll does not exist yet (or explicit admin reset)
+      if (!pollSnap.exists() || forceReset) {
+        await setDoc(pollRef, {
+          ...INITIAL_POLL_DATA,
+          updatedAt: serverTimestamp(),
+        });
+
+        const feedCol = collection(db, 'smoke_vote_feed');
+        if (forceReset) {
+          const existingFeed = await getDocs(feedCol);
+          await Promise.all(existingFeed.docs.map((d) => deleteDoc(d.ref)));
+        }
+
+        const feedItems = buildInitialFeedItems();
+        await Promise.all(feedItems.map((item) => addDoc(feedCol, item)));
+      }
+
+      // Seed 2 demo students ONLY if their docs do not exist (or explicit reset)
+      const demoStudents = buildDemoStudents();
+      for (const s of demoStudents) {
+        const sRef = doc(db, 'smoke_vote_students', s.id);
+        const sSnap = await getDoc(sRef);
+        if (!sSnap.exists() || forceReset) {
+          await setDoc(sRef, {
+            points: s.points,
+            totalVotes: s.totalVotes,
+            coupons: s.coupons,
+            history: s.history,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+    }
+
+    // ==================== FIREBASE BOOTSTRAP ====================
+    async function initApp() {
+      // Apply initial booth selection to UI
+      document.getElementById('booth-selector').value = state.booth;
+      document.getElementById('qr-booth-select').value = state.booth;
+      updateBoothQrUrl();
+
+      setConnectionStatus('connecting', '연결 중', 'Firebase 실시간 데이터베이스에 연결하고 있습니다.');
+
+      try {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        // Attempt Anonymous Auth gracefully; NEVER block Firestore if disabled
+        try {
+          await signInAnonymously(auth);
+          state.authNote = '익명 인증 연결됨';
+        } catch (authErr) {
+          console.warn('[Smoke Vote] Anonymous Auth skipped or unavailable, continuing to Firestore:', authErr);
+          state.authNote = '테스트 모드 직접 연결';
+        }
+
+        // Safe non-volatile check & initial demo seed
+        try {
+          await ensureInitialSeed(false);
+        } catch (seedErr) {
+          console.error('[Smoke Vote] Initial seed error:', seedErr);
+          setConnectionStatus('error', '연결 오류', formatFirestoreErrorHint(seedErr));
+        }
+
+        // Real-time Listener 1: Current Poll
+        const pollRef = doc(db, 'smoke_vote_polls', 'current');
+        onSnapshot(
+          pollRef,
+          (snap) => {
+            setConnectionStatus(
+              'connected',
+              '실시간 연결됨',
+              `inucreativityproject · ${state.authNote}`
+            );
+            if (snap.exists()) {
+              state.poll = { ...INITIAL_POLL_DATA, ...snap.data() };
+              renderPollUI();
+            }
+          },
+          (err) => {
+            console.error('[Smoke Vote] Poll listener error:', err);
+            setConnectionStatus('error', '연결 오류', formatFirestoreErrorHint(err));
+          }
+        );
+
+        // Real-time Listener 2: Latest 15 Feed Items
+        const feedQuery = query(
+          collection(db, 'smoke_vote_feed'),
+          orderBy('createdAt', 'desc'),
+          limit(15)
+        );
+        onSnapshot(
+          feedQuery,
+          (querySnap) => {
+            const list = [];
+            querySnap.forEach((d) => {
+              const data = d.data();
+              const ms = data.createdAt?.toMillis
+                ? data.createdAt.toMillis()
+                : (data.createdAtMs || Date.now());
+              list.push({ id: d.id, ...data, _ms: ms });
+            });
+            state.feed = list;
+            renderFeedUI();
+          },
+          (err) => {
+            console.error('[Smoke Vote] Feed listener error:', err);
+            setConnectionStatus('error', '연결 오류', formatFirestoreErrorHint(err));
+          }
+        );
+      } catch (err) {
+        console.error('[Smoke Vote] Initialization failed:', err);
+        setConnectionStatus('error', '초기화 오류', formatFirestoreErrorHint(err));
+      }
+    }
+
+    // ==================== RENDER: POLL & RANKING ====================
+    function renderPollUI() {
+      const {
+        question = INITIAL_POLL_DATA.question,
+        optionA = INITIAL_POLL_DATA.optionA,
+        optionB = INITIAL_POLL_DATA.optionB,
+        countA = 0,
+        countB = 0,
+        booths = {},
+      } = state.poll;
+
+      const total = countA + countB;
+      const pctA = total > 0 ? Math.round((countA / total) * 100) : 50;
+      const pctB = total > 0 ? 100 - pctA : 50;
+
+      // Tab 1
+      document.getElementById('vote-question').textContent = question;
+      document.getElementById('choice-text-A').textContent = optionA;
+      document.getElementById('choice-text-B').textContent = optionB;
+
+      // Tab 2: Live Poll Card
+      document.getElementById('live-question').textContent = question;
+      document.getElementById('live-total').textContent = `${total.toLocaleString()}명 참여`;
+      document.getElementById('live-label-A').textContent = optionA;
+      document.getElementById('live-label-B').textContent = optionB;
+      document.getElementById('live-pct-A').textContent = `${pctA}%`;
+      document.getElementById('live-pct-B').textContent = `${pctB}%`;
+      document.getElementById('live-cnt-A').textContent = `${countA.toLocaleString()}표`;
+      document.getElementById('live-cnt-B').textContent = `${countB.toLocaleString()}표`;
+      document.getElementById('live-dual-A').style.width = `${pctA}%`;
+      document.getElementById('live-dual-B').style.width = `${pctB}%`;
+
+      // Tab 2: Booth Ranking Card
+      const rankingEl = document.getElementById('booth-ranking-list');
+      const ranked = BOOTHS.map((name) => [name, Number(booths[name] || 0)]).sort((a, b) => b[1] - a[1]);
+      const maxVal = Math.max(1, ranked[0]?.[1] || 1);
+
+      rankingEl.innerHTML = ranked
+        .map(([boothName, cnt], idx) => {
+          const widthPct = Math.round((cnt / maxVal) * 100);
+          return `
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-4 text-[13px] font-bold ${idx === 0 ? 'text-accent' : 'text-muted'}">${idx + 1}</span>
+                  <span class="text-[14px] font-semibold text-ink truncate">${escapeHtml(boothName)}</span>
+                </div>
+                <span class="text-[13px] font-bold text-ink shrink-0">${cnt.toLocaleString()}회</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-surface overflow-hidden">
+                <div class="h-full rounded-full ${idx === 0 ? 'bg-accent' : 'bg-[#6EE7B7]'} transition-all duration-500" style="width: ${widthPct}%"></div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    // ==================== RENDER: LIVE FEED ====================
+    function renderFeedUI() {
+      const feedEl = document.getElementById('recent-feed-list');
+      if (!state.feed.length) {
+        feedEl.innerHTML = '<li class="text-[13px] text-muted text-center py-3">아직 인증 기록이 없습니다.</li>';
+        return;
+      }
+
+      feedEl.innerHTML = state.feed
+        .map((item) => {
+          const thumbHtml = item.thumb
+            ? `<img src="${escapeHtml(item.thumb)}" alt="인증 썸네일" class="w-10 h-10 rounded-[10px] object-cover bg-surface shrink-0" />`
+            : `<div class="w-10 h-10 rounded-[10px] bg-surface flex items-center justify-center text-muted shrink-0">
+                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                   <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                 </svg>
+               </div>`;
+
+          return `
+            <li class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                ${thumbHtml}
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[14px] font-semibold text-ink">${escapeHtml(item.studentMask || '익명')}</span>
+                    <span class="text-[12px] text-muted truncate">· ${escapeHtml(item.booth || '')}</span>
+                  </div>
+                  <p class="text-[12px] text-muted mt-0.5">${formatRelativeTime(item._ms)}</p>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-accent-soft text-accent text-[11px] font-bold shrink-0 max-w-[116px] truncate">
+                ${escapeHtml(item.choiceLabel || '')}
+              </span>
+            </li>
+          `;
+        })
+        .join('');
+    }
+
+    // ==================== NAVIGATION & INTERACTIONS ====================
+    window.switchTab = function (tab) {
+      ['vote', 'live', 'points'].forEach((k) => {
+        document.getElementById(`view-${k}`).classList.toggle('hidden', k !== tab);
+        const btn = document.getElementById(`tab-${k}`);
+        if (k === tab) {
+          btn.className = 'py-2.5 rounded-[12px] text-[14px] font-semibold transition-all bg-white text-ink shadow-[0_1px_4px_rgba(0,0,0,0.06)]';
+        } else {
+          btn.className = 'py-2.5 rounded-[12px] text-[14px] font-medium transition-all text-muted hover:text-ink';
+        }
+      });
+
+      if (tab === 'points' && state.lastStudentId && !document.getElementById('points-search-input').value) {
+        document.getElementById('points-search-input').value = state.lastStudentId;
+        window.lookupStudentPoints();
+      }
+    };
+
+    window.changeBoothLocation = function (boothName) {
+      state.booth = boothName;
+      document.getElementById('booth-selector').value = boothName;
+    };
+
+    window.selectChoice = function (choice) {
+      state.selectedChoice = choice;
+      ['A', 'B'].forEach((k) => {
+        const card = document.getElementById(`choice-${k}`);
+        const badge = document.getElementById(`choice-badge-${k}`);
+        const check = document.getElementById(`choice-check-${k}`);
+        const text = document.getElementById(`choice-text-${k}`);
+        const active = k === choice;
+
+        if (active) {
+          card.classList.remove('bg-surface');
+          card.classList.add('bg-accent-soft', 'ring-2', 'ring-accent/40');
+          badge.className = 'text-[12px] font-bold text-accent';
+          text.className = 'text-[16px] font-bold text-accent-hover leading-snug break-keep mt-3';
+          check.classList.remove('hidden');
+        } else {
+          card.classList.add('bg-surface');
+          card.classList.remove('bg-accent-soft', 'ring-2', 'ring-accent/40');
+          badge.className = 'text-[12px] font-bold text-muted';
+          text.className = 'text-[16px] font-bold text-ink leading-snug break-keep mt-3';
+          check.classList.add('hidden');
+        }
+      });
+    };
+
+    window.handleStudentIdTyping = function (inputEl) {
+      // Keep clean ID characters (remove whitespace and slashes for Firestore doc ID safety)
+      inputEl.value = inputEl.value.replace(/[\s/]+/g, '');
+      const val = inputEl.value.trim();
+      const badge = document.getElementById('student-live-preview');
+
+      clearTimeout(idPreviewTimer);
+      if (val.length < 4 || !db) {
+        badge.classList.add('hidden');
+        return;
+      }
+
+      idPreviewTimer = setTimeout(async () => {
+        try {
+          const snap = await getDoc(doc(db, 'smoke_vote_students', val));
+          if (snap.exists()) {
+            const pts = Number(snap.data().points || 0);
+            badge.textContent = `보유 ${pts.toLocaleString()}P`;
+            badge.classList.remove('hidden');
+          } else {
+            badge.classList.add('hidden');
+          }
+        } catch {
+          badge.classList.add('hidden');
+        }
+      }, 280);
+    };
+
+    // ==================== PHOTO COMPRESSION & SAMPLE GENERATOR ====================
+    function compressPhotoToCanvas(dataUrl) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 320;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.55));
+        };
+        img.onerror = reject;
+        img.src = dataUrl;
+      });
+    }
+
+    window.handlePhotoSelect = function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showToast('이미지 파일만 업로드할 수 있습니다.', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const compressed = await compressPhotoToCanvas(e.target.result);
+          setPhotoPreview(compressed);
+        } catch {
+          showToast('사진 처리 중 오류가 발생했습니다.', 'error');
+        }
+      };
+      reader.readAsDataURL(file);
+    };
+
+    function setPhotoPreview(dataUrl) {
+      state.photoThumb = dataUrl;
+      document.getElementById('photo-preview').src = dataUrl;
+      document.getElementById('photo-empty').classList.add('hidden');
+      document.getElementById('photo-preview-wrap').classList.remove('hidden');
+      document.getElementById('photo-done-badge').classList.remove('hidden');
+    }
+
+    window.clearPhoto = function () {
+      state.photoThumb = '';
+      document.getElementById('photo-input').value = '';
+      document.getElementById('photo-preview-wrap').classList.add('hidden');
+      document.getElementById('photo-done-badge').classList.add('hidden');
+      document.getElementById('photo-empty').classList.remove('hidden');
+    };
+
+    window.generateSamplePhoto = function () {
+      const canvas = document.createElement('canvas');
+      canvas.width = 320;
+      canvas.height = 200;
+      const ctx = canvas.getContext('2d');
+
+      // Realistic brushed steel booth tray background
+      const bgGrad = ctx.createLinearGradient(0, 0, 320, 200);
+      bgGrad.addColorStop(0, '#334155');
+      bgGrad.addColorStop(1, '#1E293B');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, 320, 200);
+
+      // Subtle floor/table highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.04)';
+      ctx.beginPath();
+      ctx.arc(160, 92, 110, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Stainless steel ashtray outer rim
+      ctx.fillStyle = '#CBD5E1';
+      ctx.beginPath();
+      ctx.ellipse(160, 96, 74, 34, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ashtray inner shadow bowl
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      ctx.ellipse(160, 98, 58, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Inner sand / ash bed
+      ctx.fillStyle = '#64748B';
+      ctx.beginPath();
+      ctx.ellipse(160, 102, 46, 17, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Extinguished cigarette butt inside ashtray
+      ctx.save();
+      ctx.translate(154, 98);
+      ctx.rotate(-0.28);
+      ctx.fillStyle = '#E2E8F0';
+      ctx.fillRect(-20, -4, 18, 8);
+      ctx.fillStyle = '#D97706';
+      ctx.fillRect(-2, -4, 18, 8);
+      ctx.fillStyle = '#1E293B';
+      ctx.fillRect(-24, -3.5, 4, 7);
+      ctx.restore();
+
+      // Verification stamp overlay with live time & selected booth
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+      ctx.fillStyle = 'rgba(25, 31, 40, 0.78)';
+      ctx.fillRect(10, 160, 300, 30);
+
+      ctx.fillStyle = '#10B981';
+      ctx.beginPath();
+      ctx.arc(24, 175, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillText(`${state.booth}  ·  ${stamp}`, 35, 179);
+
+      setPhotoPreview(canvas.toDataURL('image/jpeg', 0.55));
+    };
+
+    // ==================== VOTE SUBMISSION ====================
+    window.submitVote = async function () {
+      if (!db) {
+        showToast('데이터베이스에 연결되지 않았습니다.', 'error');
+        return;
+      }
+
+      const studentId = document.getElementById('student-id-input').value.trim();
+
+      if (!state.selectedChoice) {
+        showToast('투표 항목을 선택해 주세요.', 'error');
+        return;
+      }
+      if (!state.photoThumb) {
+        showToast('재떨이 인증 사진을 등록해 주세요.', 'error');
+        return;
+      }
+      if (!studentId || studentId.length < 4) {
+        showToast('학번을 입력해 주세요. (예: 20231234)', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('submit-btn');
+      const btnText = document.getElementById('submit-btn-text');
+      btn.disabled = true;
+      btnText.textContent = '적립 중...';
+
+      try {
+        const choice = state.selectedChoice;
+        const choiceLabel = choice === 'A' ? state.poll.optionA : state.poll.optionB;
+        const studentMask = maskStudentId(studentId);
+        const nowMs = Date.now();
+
+        // 1. Atomically increment chosen option & booth count on smoke_vote_polls/current
+        const pollRef = doc(db, 'smoke_vote_polls', 'current');
+        await setDoc(
+          pollRef,
+          {
+            [choice === 'A' ? 'countA' : 'countB']: increment(1),
+            booths: {
+              [state.booth]: increment(1),
+            },
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+
+        // 2. Atomically increment points & append history on smoke_vote_students/{studentId}
+        const studentRef = doc(db, 'smoke_vote_students', studentId);
+        await setDoc(
+          studentRef,
+          {
+            points: increment(100),
+            totalVotes: increment(1),
+            history: arrayUnion({
+              booth: state.booth,
+              choice,
+              choiceLabel,
+              points: 100,
+              createdAtMs: nowMs,
+            }),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+
+        // 3. Add live anonymous feed document to smoke_vote_feed
+        await addDoc(collection(db, 'smoke_vote_feed'), {
+          booth: state.booth,
+          choice,
+          choiceLabel,
+          studentMask,
+          thumb: state.photoThumb,
+          createdAt: serverTimestamp(),
+          createdAtMs: nowMs,
+        });
+
+        state.lastStudentId = studentId;
+
+        // Calculate updated live ratios for completion modal
+        const nextA = Number(state.poll.countA || 0) + (choice === 'A' ? 1 : 0);
+        const nextB = Number(state.poll.countB || 0) + (choice === 'B' ? 1 : 0);
+        const total = nextA + nextB;
+        const pctA = total > 0 ? Math.round((nextA / total) * 100) : 50;
+        const pctB = 100 - pctA;
+
+        document.getElementById('modal-label-A').textContent = state.poll.optionA;
+        document.getElementById('modal-label-B').textContent = state.poll.optionB;
+        document.getElementById('modal-pct-A').textContent = `${pctA}%`;
+        document.getElementById('modal-pct-B').textContent = `${pctB}%`;
+        document.getElementById('modal-bar-A').style.width = `${pctA}%`;
+        document.getElementById('modal-bar-B').style.width = `${pctB}%`;
+        document.getElementById('complete-modal').classList.remove('hidden');
+
+        // Reset vote form inputs cleanly
+        window.selectChoice(null);
+        window.clearPhoto();
+        document.getElementById('student-live-preview').classList.add('hidden');
+      } catch (err) {
+        console.error('[Smoke Vote] Submit error:', err);
+        setConnectionStatus('error', '저장 오류', formatFirestoreErrorHint(err));
+        showToast('투표 저장에 실패했습니다. 연결 상태를 확인해 주세요.', 'error');
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = '투표하고 100P 적립하기';
+      }
+    };
+
+    window.closeCompleteModal = function () {
+      document.getElementById('complete-modal').classList.add('hidden');
+    };
+
+    window.goToMyPointsFromModal = function () {
+      window.closeCompleteModal();
+      window.switchTab('points');
+      if (state.lastStudentId) {
+        document.getElementById('points-search-input').value = state.lastStudentId;
+        window.lookupStudentPoints();
+      }
+    };
+
+    // ==================== TAB 3: MY POINTS & REWARDS ====================
+    window.quickLookup = function (studentId) {
+      document.getElementById('points-search-input').value = studentId;
+      window.lookupStudentPoints();
+    };
+
+    window.lookupStudentPoints = function () {
+      if (!db) {
+        showToast('데이터베이스 연결을 확인해 주세요.', 'error');
+        return;
+      }
+
+      const id = document.getElementById('points-search-input').value.replace(/[\s/]+/g, '').trim();
+      if (!id || id.length < 4) {
+        showToast('올바른 학번을 입력해 주세요.', 'error');
+        return;
+      }
+
+      state.lookedUpStudentId = id;
+      state.lastStudentId = id;
+
+      if (studentUnsub) {
+        studentUnsub();
+        studentUnsub = null;
+      }
+
+      const studentRef = doc(db, 'smoke_vote_students', id);
+      studentUnsub = onSnapshot(
+        studentRef,
+        (snap) => {
+          state.lookedUpStudent = snap.exists()
+            ? snap.data()
+            : { points: 0, totalVotes: 0, coupons: [], history: [] };
+          renderPointsDashboard();
+        },
+        (err) => {
+          console.error('[Smoke Vote] Student snapshot error:', err);
+          setConnectionStatus('error', '조회 오류', formatFirestoreErrorHint(err));
+        }
+      );
+    };
+
+    function getEcoTier(points) {
+      if (points >= 1000) return { name: '클린 마스터', icon: '🌳' };
+      if (points >= 500) return { name: '캠퍼스 지킴이', icon: '🌿' };
+      return { name: '새싹 에코', icon: '🌱' };
+    }
+
+    function renderPointsDashboard() {
+      const area = document.getElementById('points-result-area');
+      const id = state.lookedUpStudentId;
+      const data = state.lookedUpStudent || { points: 0, totalVotes: 0, coupons: [], history: [] };
+      const points = Number(data.points || 0);
+      const totalVotes = Number(data.totalVotes || 0);
+      const coupons = Array.isArray(data.coupons) ? [...data.coupons].reverse() : [];
+      const history = Array.isArray(data.history)
+        ? [...data.history].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0))
+        : [];
+
+      const tier = getEcoTier(points);
+      const nextReward = REWARDS.find((r) => points < r.cost) || REWARDS[REWARDS.length - 1];
+      const progressPct = Math.min(100, Math.round((points / nextReward.cost) * 100));
+      const remaining = Math.max(0, nextReward.cost - points);
+
+      const rewardsHtml = REWARDS.map((r) => {
+        const eligible = points >= r.cost;
+        return `
+          <div class="flex items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0">
+            <div>
+              <p class="text-[14px] font-bold text-ink">${escapeHtml(r.title)}</p>
+              <p class="text-[12px] font-semibold text-muted mt-0.5">${r.cost.toLocaleString()}P</p>
+            </div>
+            ${
+              eligible
+                ? `<button type="button" onclick="redeemReward('${r.id}')" class="px-4 py-2 rounded-[12px] bg-accent hover:bg-accent-hover text-white text-[13px] font-bold transition shrink-0">교환</button>`
+                : `<span class="px-3 py-1.5 rounded-[12px] bg-surface text-muted text-[12px] font-semibold shrink-0">${(r.cost - points).toLocaleString()}P 부족</span>`
+            }
+          </div>
+        `;
+      }).join('');
+
+      const couponsHtml = coupons.length
+        ? coupons
+            .map((c, idx) => `
+              <button
+                type="button"
+                onclick="openCouponByIndex(${idx})"
+                class="w-full flex items-center justify-between gap-3 p-3.5 rounded-[14px] bg-surface hover:bg-[#EAECEF] transition text-left"
+              >
+                <div class="min-w-0">
+                  <p class="text-[14px] font-bold text-ink truncate">${escapeHtml(c.title)}</p>
+                  <p class="text-[11px] font-medium text-muted mt-0.5">${escapeHtml(c.code)} · ${escapeHtml(c.date || '')}</p>
+                </div>
+                <span class="text-[12px] font-bold text-accent shrink-0">바코드</span>
+              </button>
+            `)
+            .join('')
+        : '<p class="text-[13px] text-muted text-center py-2">보유 중인 쿠폰이 없습니다.</p>';
+
+      const historyHtml = history.length
+        ? history
+            .slice(0, 15)
+            .map((item) => `
+              <li class="flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold text-ink truncate">${escapeHtml(item.choiceLabel || '')}</p>
+                  <p class="text-[12px] text-muted truncate">${escapeHtml(item.booth || '')} · ${formatShortDate(item.createdAtMs)}</p>
+                </div>
+                <span class="text-[13px] font-bold text-accent shrink-0">+${Number(item.points || 100)}P</span>
+              </li>
+            `)
+            .join('')
+        : '<li class="text-[13px] text-muted text-center py-2">인증 내역이 없습니다.</li>';
+
+      area.innerHTML = `
+        <!-- Point Summary & Eco Tier Card -->
+        <div class="bg-white rounded-[22px] p-5 shadow-card">
+          <div class="flex items-center justify-between mb-2">
+            <span class="px-2.5 py-1 rounded-full bg-accent-soft text-accent text-[12px] font-bold">${tier.icon} ${tier.name}</span>
+            <span class="text-[12px] font-medium text-muted">${escapeHtml(id)} · 인증 ${totalVotes}회</span>
+          </div>
+          <p class="text-[36px] font-bold tracking-tight text-ink mb-4">
+            ${points.toLocaleString()}<span class="text-[20px] font-bold text-accent ml-1">P</span>
+          </p>
+          <div>
+            <div class="flex justify-between text-[12px] font-medium text-muted mb-1.5">
+              <span>${remaining > 0 ? `다음 보상 (${nextReward.title})` : '모든 보상 교환 가능'}</span>
+              <span class="font-bold text-ink">${progressPct}%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-surface overflow-hidden">
+              <div class="h-full rounded-full bg-accent transition-all duration-500" style="width: ${progressPct}%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Reward Exchange Card -->
+        <div class="bg-white rounded-[22px] p-5 shadow-card">
+          <h3 class="text-[15px] font-bold text-ink mb-3">보상 교환</h3>
+          <div class="divide-y divide-surface">${rewardsHtml}</div>
+        </div>
+
+        <!-- My Coupons Card -->
+        <div class="bg-white rounded-[22px] p-5 shadow-card">
+          <h3 class="text-[15px] font-bold text-ink mb-3">보유 쿠폰</h3>
+          <div class="space-y-2">${couponsHtml}</div>
+        </div>
+
+        <!-- Personal Certification History Card -->
+        <div class="bg-white rounded-[22px] p-5 shadow-card">
+          <h3 class="text-[15px] font-bold text-ink mb-3.5">인증 내역</h3>
+          <ul class="space-y-3">${historyHtml}</ul>
+        </div>
+      `;
+    }
+
+    window.redeemReward = async function (rewardId) {
+      if (isRedeeming || !db || !state.lookedUpStudentId) return;
+      const reward = REWARDS.find((r) => r.id === rewardId);
+      if (!reward) return;
+
+      const currentPoints = Number(state.lookedUpStudent?.points || 0);
+      if (currentPoints < reward.cost) {
+        showToast('포인트가 부족합니다.', 'error');
+        return;
+      }
+
+      isRedeeming = true;
+      try {
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const dateStr = `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())}`;
+        const rand1 = Math.floor(1000 + Math.random() * 9000);
+        const rand2 = Math.floor(1000 + Math.random() * 9000);
+        const coupon = {
+          code: `SV-${rand1}-${rand2}`,
+          title: reward.title,
+          date: dateStr,
+          createdAtMs: Date.now(),
+        };
+
+        const studentRef = doc(db, 'smoke_vote_students', state.lookedUpStudentId);
+        await updateDoc(studentRef, {
+          points: increment(-reward.cost),
+          coupons: arrayUnion(coupon),
+          updatedAt: serverTimestamp(),
+        });
+
+        openCouponModal(coupon);
+      } catch (err) {
+        console.error('[Smoke Vote] Redeem error:', err);
+        showToast('보상 교환 중 오류가 발생했습니다.', 'error');
+      } finally {
+        isRedeeming = false;
+      }
+    };
+
+    window.openCouponByIndex = function (reverseIdx) {
+      const list = Array.isArray(state.lookedUpStudent?.coupons)
+        ? [...state.lookedUpStudent.coupons].reverse()
+        : [];
+      const coupon = list[reverseIdx];
+      if (coupon) openCouponModal(coupon);
+    };
+
+    function openCouponModal(coupon) {
+      document.getElementById('coupon-title').textContent = coupon.title;
+      document.getElementById('coupon-code').textContent = coupon.code;
+      document.getElementById('coupon-date').textContent = `발급일: ${coupon.date || ''}`;
+      document.getElementById('coupon-modal').classList.remove('hidden');
+    }
+
+    window.closeCouponModal = function () {
+      document.getElementById('coupon-modal').classList.add('hidden');
+    };
+
+    // ==================== HIDDEN SETTINGS MODAL ====================
+    window.openSettingsModal = function () {
+      document.getElementById('cfg-question').value = state.poll.question || '';
+      document.getElementById('cfg-opt-a').value = state.poll.optionA || '';
+      document.getElementById('cfg-opt-b').value = state.poll.optionB || '';
+      document.getElementById('qr-booth-select').value = state.booth;
+      updateBoothQrUrl();
+      window.toggleResetConfirm(false);
+      document.getElementById('settings-modal').classList.remove('hidden');
+    };
+
+    window.closeSettingsModal = function () {
+      document.getElementById('settings-modal').classList.add('hidden');
+    };
+
+    window.savePollConfig = async function () {
+      if (!db) return;
+      const question = document.getElementById('cfg-question').value.trim();
+      const optionA = document.getElementById('cfg-opt-a').value.trim();
+      const optionB = document.getElementById('cfg-opt-b').value.trim();
+
+      if (!question || !optionA || !optionB) {
+        showToast('질문과 선택지를 모두 입력해 주세요.', 'error');
+        return;
+      }
+
+      try {
+        await setDoc(
+          doc(db, 'smoke_vote_polls', 'current'),
+          { question, optionA, optionB, updatedAt: serverTimestamp() },
+          { merge: true }
+        );
+        showToast('모든 기기에 새 주제가 반영되었습니다.');
+        window.closeSettingsModal();
+      } catch (err) {
+        console.error('[Smoke Vote] Poll update error:', err);
+        showToast('주제 저장에 실패했습니다.', 'error');
+      }
+    };
+
+    window.updateBoothQrUrl = function () {
+      const selectedBooth = document.getElementById('qr-booth-select').value;
+      const baseUrl = window.location.origin !== 'null'
+        ? `${window.location.origin}${window.location.pathname}`
+        : window.location.href.split('?')[0];
+      const fullUrl = `${baseUrl}?booth=${encodeURIComponent(selectedBooth)}`;
+      document.getElementById('qr-url-output').value = fullUrl;
+    };
+
+    window.copyBoothQrUrl = function () {
+      const input = document.getElementById('qr-url-output');
+      input.select();
+      input.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('부스 QR 링크가 복사되었습니다.');
+      } catch {
+        showToast('링크를 길게 눌러 복사해 주세요.', 'error');
+      }
+    };
+
+    window.toggleResetConfirm = function (show) {
+      document.getElementById('reset-row-1').classList.toggle('hidden', show);
+      document.getElementById('reset-row-2').classList.toggle('hidden', !show);
+    };
+
+    window.resetDemoData = async function () {
+      if (!db) return;
+      const btn = document.getElementById('reset-confirm-btn');
+      btn.disabled = true;
+      btn.textContent = '초기화 중...';
+
+      try {
+        await ensureInitialSeed(true);
+        window.toggleResetConfirm(false);
+        window.closeSettingsModal();
+        showToast('초기 발표 데이터(245명 · 46:54)로 복원되었습니다.');
+      } catch (err) {
+        console.error('[Smoke Vote] Reset error:', err);
+        showToast('초기화 중 오류가 발생했습니다.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '확인';
+      }
+    };
+
+    // ==================== UTILITIES ====================
+    function maskStudentId(id) {
+      if (id.length <= 4) return id.slice(0, 2) + '**';
+      return id.slice(0, 4) + '****';
+    }
+
+    function formatRelativeTime(ms) {
+      if (!ms) return '방금 전';
+      const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+      if (diffSec < 60) return '방금 전';
+      if (diffSec < 3600) return `${Math.floor(diffSec / 60)}분 전`;
+      if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}시간 전`;
+      return `${Math.floor(diffSec / 86400)}일 전`;
+    }
+
+    function formatShortDate(ms) {
+      if (!ms) return '';
+      const d = new Date(ms);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getMonth() + 1}.${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-[14px] text-[13px] font-semibold text-white shadow-lg animate-fade-up text-center ${
+        type === 'error' ? 'bg-red-500' : 'bg-ink'
+      }`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+      }, 2200);
+    }
+
+    // Close status tooltip when tapping outside
+    document.addEventListener('click', (e) => {
+      const tooltip = document.getElementById('status-tooltip');
+      const btn = document.getElementById('status-dot-btn');
+      if (!tooltip.classList.contains('hidden') && !tooltip.contains(e.target) && !btn.contains(e.target)) {
+        tooltip.classList.add('hidden');
+      }
+    });
+
+    // Launch app
+    initApp();
+  </script>
+</body>
+</html>
